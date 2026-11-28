@@ -1,0 +1,137 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag de release (ex: v1.0.0)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+            TAG="v${VERSION_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: ${TAG}"
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Android SDK Platform 37.2 & Build-Tools 37.0.0
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Decode release keystore (optional)
+        if: ${{ secrets.POUPOINC_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.POUPOINC_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release-keystore.jks"
+          echo "POUPOINC_KEYSTORE_PATH=$RUNNER_TEMP/release-keystore.jks" >> "$GITHUB_ENV"
+
+      - name: Run Unit Tests & Assemble Release APK
+        env:
+          POUPOINC_KEYSTORE_PASSWORD: ${{ secrets.POUPOINC_KEYSTORE_PASSWORD }}
+          POUPOINC_KEY_ALIAS: ${{ secrets.POUPOINC_KEY_ALIAS }}
+          POUPOINC_KEY_PASSWORD: ${{ secrets.POUPOINC_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
+
+      - name: Prepare release APK & SHA-256 checksum
+        id: package
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          mkdir -p dist
+          APK_NAME="PoupOinc-${TAG}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+          SHA256=$(awk '{print $1}' "dist/${APK_NAME}.sha256")
+          SIZE_MB=$(awk -v s="$(stat -c%s "dist/${APK_NAME}")" 'BEGIN { printf "%.2f MB", s / 1048576 }')
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "size_mb=${SIZE_MB}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: poupoinc-release-${{ steps.meta.outputs.tag }}
+          path: |
+            dist/PoupOinc-${{ steps.meta.outputs.tag }}.apk
+            dist/PoupOinc-${{ steps.meta.outputs.tag }}.apk.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          APK_NAME: ${{ steps.package.outputs.apk_name }}
+          SHA256: ${{ steps.package.outputs.sha256 }}
+          SIZE_MB: ${{ steps.package.outputs.size_mb }}
+        run: |
+          cat <<EOF > dist/release-notes.md
+          ## PoupOinc ${TAG} — Meu Cofrinho
+
+          Cofrinho pessoal nativo para Android desenvolvido em **Kotlin**, **Jetpack Compose** e **Material 3 Expressive**.
+
+          ### Destaques
+          - **Cofrinho Interativo**: porquinho animado com física de molas, moeda dourada ao depositar e efeitos sonoros (\`SoundPool\`).
+          - **Meta com Progresso Expressivo**: barra ondulada (\`LinearWavyProgressIndicator\`), edição rápida de meta e celebração com confetes ao atingir 100%.
+          - **Precisão Monetária**: valores em Real Brasileiro (\`pt-BR\`) armazenados em centavos (\`Long\`) com bloqueio automático de saques acima do saldo.
+          - **Extrato & Evolução**: gráfico interativo com tooltip, filtros por período/tipo, busca por motivo, edição e exclusão com **Desfazer**.
+          - **Calendário Mensal**: navegação por gesto entre meses, KPIs mensais e painel detalhado por dia.
+          - **Exportação & Backup**: exportação em **CSV** e **PDF**, backup/restauração em **JSON** e temas Claro, Escuro e Dynamic Color.
+
+          ### Requisitos e Instalação
+          - **Android 8.0 (API 26) ou superior** (alvo API 36).
+          - Baixe o arquivo **\`${APK_NAME}\`** (${SIZE_MB}) abaixo e abra-o no seu dispositivo Android para instalar (habilite *Instalar apps desconhecidos* se solicitado).
+          - **SHA-256**: \`${SHA256}\`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/${APK_NAME}" "dist/${APK_NAME}.sha256" --clobber
+            gh release edit "$TAG" --title "PoupOinc ${TAG}" --notes-file dist/release-notes.md --latest
+          else
+            gh release create "$TAG" "dist/${APK_NAME}" "dist/${APK_NAME}.sha256" \
+              --title "PoupOinc ${TAG}" \
+              --notes-file dist/release-notes.md \
+              --latest
+          fi

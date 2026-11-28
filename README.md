@@ -6,6 +6,8 @@
 
 **Cofrinho pessoal nativo para Android em Kotlin, Jetpack Compose e Material 3 Expressive.**
 
+[![GitHub Release](https://img.shields.io/github/v/release/th3sull1van/poupoinc?style=for-the-badge&color=D81B60)](https://github.com/th3sull1van/poupoinc/releases/latest)
+
 [![Android CI](https://github.com/th3sull1van/poupoinc/actions/workflows/android-ci.yml/badge.svg)](https://github.com/th3sull1van/poupoinc/actions/workflows/android-ci.yml)
 ![Android API](https://img.shields.io/badge/Android-API%2026%2B%20%7C%20Target%2036-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?logo=kotlin&logoColor=white)
@@ -13,6 +15,16 @@
 ![Material 3 Expressive](https://img.shields.io/badge/Material%203%20Expressive-1.5.0-D81B60)
 
 </div>
+
+---
+
+## ⬇️ Baixar APK
+
+Baixe a versão mais recente do **PoupOinc** pronta para instalar no seu dispositivo Android (**Android 8.0 / API 26 ou superior**):
+
+👉 **[Baixar último APK no GitHub Releases](https://github.com/th3sull1van/poupoinc/releases/latest)**
+
+> Cada release inclui o arquivo `PoupOinc-v*.apk` assinado e pronto para instalação, acompanhado do checksum `.sha256` para verificação de integridade.
 
 ---
 
