@@ -57,13 +57,17 @@ jobs:
         run: chmod +x gradlew
 
       - name: Decode release keystore (optional)
-        if: ${{ secrets.POUPOINC_KEYSTORE_BASE64 != '' }}
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.POUPOINC_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release-keystore.jks"
-          echo "POUPOINC_KEYSTORE_PATH=$RUNNER_TEMP/release-keystore.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release-keystore.jks"
+            echo "POUPOINC_KEYSTORE_PATH=$RUNNER_TEMP/release-keystore.jks" >> "$GITHUB_ENV"
+            echo "Configured release keystore from secrets."
+          else
+            echo "No release keystore secret set; using debug signing fallback."
+          fi
 
       - name: Run Unit Tests & Assemble Release APK
         env:
