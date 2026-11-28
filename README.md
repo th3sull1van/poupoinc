@@ -9,6 +9,7 @@
 [![GitHub Release](https://img.shields.io/github/v/release/th3sull1van/poupoinc?style=for-the-badge&color=D81B60)](https://github.com/th3sull1van/poupoinc/releases/latest)
 
 [![Android CI](https://github.com/th3sull1van/poupoinc/actions/workflows/android-ci.yml/badge.svg)](https://github.com/th3sull1van/poupoinc/actions/workflows/android-ci.yml)
+[![License: GPL v3](https://img.shields.io/github/license/th3sull1van/poupoinc?color=blue)](LICENSE)
 ![Android API](https://img.shields.io/badge/Android-API%2026%2B%20%7C%20Target%2036-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.11.01-4285F4?logo=jetpackcompose&logoColor=white)
@@ -147,3 +148,9 @@ No Windows (PowerShell):
 ```
 
 O APK gerado estará disponível em `app/build/outputs/apk/debug/app-debug.apk`.
+
+---
+
+## 📄 Licença
+
+Este projeto é software livre e está licenciado sob os termos da **GNU General Public License v3.0 (GPLv3)**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
